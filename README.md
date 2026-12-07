@@ -156,6 +156,14 @@ CI（`.github/workflows/release.yml`）需要兩個 repository secret 才能簽 
 
 # English
 
+## Downloads
+
+- GitHub: <https://github.com/kurolam0616/1010-bombliss-unified> ／ [Releases](https://github.com/kurolam0616/1010-bombliss-unified/releases)
+- Gitea: <http://100.116.23.101:3333/kurolam0616/1010-bombliss-unified> ／ [Releases](http://100.116.23.101:3333/kurolam0616/1010-bombliss-unified/releases)
+
+Each release carries the APK, the single-file HTML, and the Linux and Windows zips.
+
+
 A 10 × 10 block-placement game (1010!) with Bombliss bomb chains. The **TSP edition** (TrimUI Smart Pro)
 is the canon for rules and controls; one TypeScript source ships to web, a single offline HTML file, an
 offline PWA, Electron desktop and Android.
@@ -238,6 +246,40 @@ Current result: **2760 snapshots, 0 mismatches**. The two v3.2.0 rule deltas are
 | `geometry.ts` | content outside 1280 × 720, dead space below the board > 22 %, tray aspect drift > 5 %, touch target < 6 mm, the custom screen overlapping again |
 | `fit.ts` | any label wider than its box, or instruction text below 0.20° / decorative text below 0.14°, across 4 device profiles × 3 input modes × 6 screens |
 | `behaviour.ts` | any **real** key or touch input doing nothing (injected actions do not count), an invisible mute state, keyboard names on a touch device, a result card accepting the press that created it, a PWA that cannot reload offline, a single file that touches the network |
+
+## What the gates and probes caught (all fixed)
+
+0. **v3.0.0 shipped a dead keyboard** — `beginFrame()` cleared the event set before the frame read it, so
+   every real keypress was dropped; injected-action tests never touched that path. Now it drains, and the
+   gate presses real keys and real touch points.
+1. **Custom-config screen overlap** — `START GAME` / `BACK` sat on the `ALL-BOMB EVERY N TURNS` row and the
+   interval chips hung 8 px past the panel. Re-spaced, locked by the geometry gate.
+2. **Mute was invisible** — audio only. The panel now shows a `SOUND` / `MUTED` chip.
+3. **Touch devices were told to press A / X / B** — hints are now per input mode.
+4. **Unreadable feedback** — invalid preview 1.26 : 1, cursor on blocks 2.30 : 1, blast tint on blocks
+   1.02 : 1. All three re-cut to pass contrast, with non-colour cues added.
+5. **83.6 % of a session was locked out** — flat 550 ms per wave, worst turn 6.6 s. Now a 340 → 120 ms
+   curve, `A` skips a wave, and a 220 ms input buffer keeps the last press.
+6. **Rule changes (v3.2.0)** — rotation removed; a 2 × 2 bomb square merges the moment it lands.
+
+## Architecture
+
+```
+src/core/      pure rules — the only layer that must match the reference
+src/app/       canvas renderer, input model, screens, audio, storage (never imported by core)
+electron/      offline-by-construction desktop shell (cancels every http(s) request)
+android/       Capacitor project (compileSdk 36, locked landscape)
+scripts/       parity oracle, gates, packaging, icons, single-file builder
+reference/     byte-identical copy of the TSP edition's logic, used as the oracle
+```
+
+## Signing
+
+`android/bombliss-release.jks` + `android/keystore.properties` stay local and are git-ignored. The release
+certificate is `CN=1010 Bombliss`, SHA-256
+`88:A6:D3:1A:11:A2:DE:D0:B8:C7:40:15:35:11:1C:FB:C7:C9:30:68:FF:9E:8B:0B:16:E3:36:38:2A:6D:20:B2`.
+Back it up outside the repo: losing it means everyone who already installed a build stops getting updates.
+CI needs `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PROPERTIES` to sign the APK.
 
 ## Known gaps
 
