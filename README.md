@@ -6,11 +6,11 @@ that ships to web, a single offline HTML file, an offline PWA, Electron desktop 
 
 | Target | Artefact | Size | Verified how |
 |---|---|---|---|
-| Web | `dist/` (vite) | 156 KB JS + 1.4 KB HTML | gates drive it in Chromium |
+| Web | `dist/` (vite) | 157 KB JS + 1.4 KB HTML | gates drive it in Chromium |
 | Single file | `dist-single/index.html` | 288 KB, **1 file** | boots from a lone temp dir over `file://`, zero network requests |
 | PWA | `dist/` + `sw.js` | same as web | service worker activates, context goes offline, reload still plays |
-| Desktop | `out/Bombliss1010-linux-x64/` + `.zip` | 263 MB / 104 MB | launched under Xvfb and screenshotted |
-| Desktop | `out/Bombliss1010-win32-x64/` + `.zip` | 269 MB / 113 MB | packaged (not launched: no Windows host here) |
+| Desktop | `out/Bombliss1010-linux-x64/` + `.zip` | 263 MB / 105 MB | launched under Xvfb and screenshotted |
+| Desktop | `out/Bombliss1010-win32-x64/` + `.zip` | 269 MB / 114 MB | packaged (not launched: no Windows host here) |
 | Android | `out/Bombliss1010-3.0.0-release.apk` | 4.9 MB | `apksigner` v2 + `aapt2 badging`; not installed on a device |
 
 Rules live in [`RULES.md`](RULES.md). Rule changes: RULES.md → `src/core/` → rebuild every target.
@@ -55,7 +55,7 @@ implementation's answer, not a re-reading of it.
 | Gate | Fails on |
 |---|---|
 | `scripts/gates/geometry.ts` | content outside 1280×720, dead space below the board > 22 %, tray aspect drift > 5 %, touch target < 6 mm, or the custom screen rows overlapping again |
-| `scripts/gates/fit.ts` | any label wider than its box, or instruction text below 0.20° / decorative text below 0.14° of subtended angle, across 4 device profiles × 3 input modes × 6 screens (1224 labels) |
+| `scripts/gates/fit.ts` | any label wider than its box, or instruction text below 0.20° / decorative text below 0.14° of subtended angle, across 4 device profiles × 3 input modes × 6 screens (1336 labels) |
 | `scripts/gates/behaviour.ts` | a dead input, an invisible mute state (chip pixels identical), a touch device showing keyboard names, a game-over card accepting the press that created it, a PWA that cannot reload offline, or a single file that touches the network |
 
 The gates found three real defects in the shipped TSP build, all fixed here:
