@@ -4,6 +4,9 @@
 the canon for rules and controls; everything here is that game, re-expressed as a single source tree
 that ships to web, a single offline HTML file, an offline PWA, Electron desktop and Android.
 
+![title](docs/screenshot-title.png)
+![in play](docs/screenshot-game.png)
+
 | Target | Artefact | Size | Verified how |
 |---|---|---|---|
 | Web | `dist/` (vite) | 157 KB JS + 1.4 KB HTML | gates drive it in Chromium |
