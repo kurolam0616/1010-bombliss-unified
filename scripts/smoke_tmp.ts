@@ -1,0 +1,20 @@
+import { chromium } from 'playwright';
+import path from 'node:path';
+
+const root = '/workspace/02-projects/1010-bombliss-unified';
+const url = process.argv[2] ?? 'file://' + path.join(root, 'dist-single/index.html');
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors: string[] = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
+await page.goto(url);
+await page.waitForTimeout(700);
+console.log('state', JSON.stringify(await page.evaluate(() => (window as any).__app.state())).slice(0, 400));
+await page.screenshot({ path: '.ekko-tmp/shot-title.png' });
+await page.evaluate(() => { (window as any).__app.startGame('normal'); });
+await page.waitForTimeout(400);
+await page.screenshot({ path: '.ekko-tmp/shot-game.png' });
+console.log('errors', errors);
+await browser.close();

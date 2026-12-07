@@ -1,0 +1,149 @@
+# 1010! Bombliss — Canon Rules
+
+This file is the spec. If a rule changes it changes **here first**, then in `src/core/`, then every
+target is rebuilt. The reference for "what the game actually does" is the TSP edition
+(`1010-bombliss@de86c17`, `pygame/`), whose unmodified copy of the logic lives in `reference/pygame/`
+and is re-run by `npm run test:parity`.
+
+Platform: TrimUI Smart Pro build = the canon *rules and controls*. Presentation is 1280×720 landscape
+letterboxed into whatever the host offers; portrait is not a second layout.
+
+---
+
+## 1. Board and placement
+
+| Thing | Value |
+|---|---|
+| Grid | 10 × 10 cells |
+| Cell states | `0` empty, `1` block, `2` bomb, `3` large bomb |
+| Gravity | **none** — a piece stays where it lands |
+| Anchor | the piece's bounding-box top-left sits on the cursor cell |
+| Legal placement | every block inside the board **and** on an empty cell |
+| Rotation | 90° clockwise, re-normalised so the min row/col becomes 0 |
+| Cursor clamp | rows/cols clamped to 0…9 |
+| Drag cancel | returns the piece to the tray, no state change |
+
+Picking a piece sets state `dragging`; placing removes it from the tray; the tray refills to 3 at the
+end of the turn. Three offered pieces, one placed per turn.
+
+## 2. Blast shapes (rows + columns that are complete)
+
+`total = filledRows + filledCols`. Any non-empty cell counts as filled, bombs included.
+
+| total | name | shape | cells |
+|---|---|---|---|
+| 1 | `Cross` | centre + 4 orthogonal neighbours | 5 |
+| 2 | `Cross+` | orthogonal rays of length 2 | 9 |
+| 3 | `5x5` | full square | 25 |
+| 4 | `7x7` | full square | 49 |
+| ≥5 | `9x9` | full square | 81 |
+
+A **large bomb** always uses `7x7` regardless of `total`. Cells outside the board are dropped.
+
+## 3. Bombs and the chain
+
+- Bombs that get detonated are the bombs (`2`/`3`) sitting **in the complete rows/columns**.
+- Before the scan, every 2 × 2 square of bombs is promoted to four large bombs. If nothing explodes,
+  the promotion is rolled back — a bomb square that never detonates must not stay purple.
+- Waves are breadth-first: wave *w*'s blast cells that contain bombs become wave *w+1*'s bombs.
+  A bomb is detonated at most once per turn.
+- Within one wave the cell order is irrelevant (all cleared in the same batch, same multiplier); the
+  parity gate compares waves and cell *sets*, not iteration order.
+
+## 4. Scoring
+
+For every cell cleared in wave `w` of a turn:
+
+```
+score += 1 * (1 + w) + totalFilled
+```
+
+with `w` zero-based and `totalFilled = filledRows + filledCols` for that turn. A single-line clear of
+`k` cells is therefore `k * (1 + 1)`. There is no bonus for board occupancy and no penalty.
+
+## 5. Piece economy
+
+- Tray of 3. Every piece carries per-block bomb flags.
+- **All-bomb piece**: every block is a bomb (`isBombPiece`). Spawned when the refill finds
+  `bombInterval > 0 && bombPieceCounter == 0`.
+- The counter starts at `bombInterval`, is decremented by one for each normal piece placed (never below
+  zero), and is reset to `bombInterval` when an all-bomb piece is placed.
+- Reference quirk kept on purpose: the counter is *not* consumed when the all-bomb piece is generated,
+  so consecutive refills keep producing all-bomb pieces until one is actually placed.
+- Default interval is 5 for every difficulty except custom.
+
+## 6. Difficulty pools
+
+`ALL_PIECES` = 24 shapes in 8 groups (1-, 2-, 3-, 4-block, 5-straight, 5-shape, 6-block, 9-block 3×3).
+
+| Difficulty | Pool | Bombs per piece |
+|---|---|---|
+| EASY | 16 entries: 1/2/3/4-block + 5-straight | `1 … min(2, blocks)` |
+| NORMAL | 23 entries: EASY + 5-shape + 6-block; 40 % of draws come from the 17-entry bomb pool (`NORMAL_BOMBS`) | `0 … 1` |
+| HARD | 92 weighted entries / 23 shapes: 2-block ×1, 3 ×2, 4 ×3, 5-straight ×4, 5-shape ×6, 6 ×8, 9 ×6 | `0 … 1` |
+| CUSTOM | uniform over the selected shapes | 0 / 0–1 / 1–2 |
+
+Custom options: bombs per piece `OFF | 1 | 2`, all-bomb interval `OFF | 3 | 5 | 7 | 10`. An empty
+selection falls back to a bomb dot so the run cannot soft-lock.
+
+## 7. Game over
+
+After the refill, if **no** offered piece fits anywhere in **any of the four rotations**, the run ends.
+The check is exhaustive (rows × cols × 4 rotations), which is the web edition's fixed pitfall #14.
+
+## 8. Controls (TSP canon)
+
+Abstract actions only: `confirm / back / rotate / pause / mute / cycleLeft / cycleRight / nav(dr,dc)`.
+
+| Action | TSP pad (Nintendo position) | Keyboard | Touch |
+|---|---|---|---|
+| pick / place | **A** = SDL 1 (east) | Enter / Space | tap piece, then tap board |
+| cancel / back | **B** = SDL 0 (south) | Esc | CANCEL button |
+| rotate | **X** = SDL 3 (north) | R | ROTATE button |
+| pause | **Start** = SDL 7 | P | CANCEL when idle |
+| mute | **Y** = SDL 2 (west) | M | — (panel chip shows state) |
+| tray cycle | **L / R** = SDL 4 / 5 | Q / E / Tab | tap slot |
+| navigate | D-pad / left stick | arrows / WASD | tap cell, drag ghost |
+
+- D-pad and stick are edge-triggered for menus; while dragging, a held direction repeats every
+  **180 ms**.
+- SDL hat Y is inverted on the TSP (`HAT_Y_INVERT`), which is why the handheld reads up as up; the
+  standard Gamepad API reports it correctly, so the browser does not invert.
+- Wave animation is **550 ms** per wave.
+- Rendering is mode-aware (`touch` / `pad` / `key`): a touch device never shows `A/B/X/Y` or `ENTER`.
+
+## 9. Cross-platform invariants
+
+1. Same core, same seeds, same results on every target — the parity gate is run against the Python
+   reference on every `npm run verify`.
+2. The logical canvas is always 1280 × 720; the host letterboxes. No layout forks.
+3. Everything renders live; there are no image assets besides brand icons (single-file build = one
+   HTML file, 288 KB, zero network requests).
+4. Offline by construction: the Electron shell cancels every `http(s)` request, and the PWA is proven
+   by going offline and reloading.
+
+## 10. Parity table vs the original
+
+`reference/pygame/` is a byte-identical copy of the TSP edition's logic; `scripts/parity_ref.py`
+imports it unmodified and serialises snapshots. All values below come from `npm run test:parity`.
+
+| Area | Original (TSP / pygame) | This build | Status |
+|---|---|---|---|
+| Blast offset tables (total 0…6) + large offsets | reference | same arrays, same order | identical |
+| Piece table (24 shapes) + all 4 rotations | reference | same | identical |
+| Pools & weights (easy/normal/normal-bombs/hard) | reference | same entry counts (16/23/17/92) | identical |
+| RNG stream | `random.Random` | `mulberry32`, injected into both sides | identical 25-draw streams × 4 seeds |
+| `resolve()` over 1500 generated boards (945 multi-wave) | reference | wave count, bomb sets, blast sets, board after, large-bomb rolls | 0 mismatches |
+| Full-game traces: 4 difficulties × 400 random actions | reference | every snapshot after every action | 0 mismatches |
+| Bot runs: 4 difficulties × up to 160 turns | reference | score, chain, counters, grid, tray | 0 mismatches |
+| Scoring / counter / game-over rules | reference | same formulas | identical |
+| Canvas / layout numbers | 1280×720, cell 66, tray 133×152 | same | identical |
+| Controls | A/B/X/Y + Start + L/R | same actions, plus keyboard and touch mapping | extended, not changed |
+| Custom-config screen rhythm | START/BACK drawn on top of the interval row; chips 8 px past the panel edge | rows re-spaced so nothing overlaps | **fixed** (gate `geometry`) |
+| Mute feedback | audio only | panel chip `SOUND` / `MUTED` | **added** (gate `behaviour`) |
+| Hint copy | always `A/B/X` | `touch` / `pad` / `key` wording | **added** (gate `behaviour`) |
+| Small panel labels | 15 px | 16 px | adjusted for the readability gate |
+| Modal card height | 330 px base + 26/line + 64/button | 210 px base | **adjusted** — the reference card left a large empty middle |
+| Custom screen backdrop | 0.71 alpha | 0.88 alpha | **adjusted** — the title menu showed through and read as part of the screen |
+
+Anything not listed as *fixed / added / adjusted* is behaviour-identical to the reference.

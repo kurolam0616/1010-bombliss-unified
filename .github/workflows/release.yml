@@ -1,0 +1,124 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # python3 is preinstalled on ubuntu runners; the parity oracle imports reference/pygame
+      - run: npm run test:parity
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run gates
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: |
+            dist
+            dist-single
+
+  desktop:
+    needs: gates
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: win32
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/package_desktop.ts ${{ matrix.platform }} x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: out/*.zip
+
+  android:
+    needs: gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - run: npm ci
+      - run: npm run build
+      - name: Capacitor sync
+        run: npx cap sync android
+      - name: Icons
+        run: node scripts/icons.ts
+      - name: Restore keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PROPS: ${{ secrets.ANDROID_KEYSTORE_PROPERTIES }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing — cannot sign"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/bombliss-release.jks
+          printf '%s' "$KEYSTORE_PROPS" > android/keystore.properties
+          chmod 600 android/keystore.properties
+      - name: Build release APK
+        working-directory: android
+        run: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Verify APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_SDK_ROOT"/build-tools/36.0.0/apksigner verify --print-certs "$APK"
+          "$ANDROID_SDK_ROOT"/build-tools/36.0.0/aapt2 dump badging "$APK" | head -5
+          mkdir -p out
+          cp "$APK" "out/Bombliss1010-${GITHUB_REF_NAME#v}-release.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: out/*.apk
+
+  publish:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/desktop-linux/*.zip
+            artifacts/desktop-win32/*.zip
+            artifacts/android-apk/*.apk
+          generate_release_notes: true

@@ -1,0 +1,42 @@
+{
+  "name": "bombliss1010",
+  "version": "3.0.0",
+  "private": true,
+  "description": "1010! Bombliss — one TypeScript source shipping web, single-file offline HTML, PWA, Electron desktop and Android. TSP edition rules and controls are canon.",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build && node --experimental-strip-types scripts/build_single.ts",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "node --test tests/core.test.ts",
+    "test:parity": "node scripts/parity.ts",
+    "gates": "node scripts/gates/geometry.ts && node scripts/gates/behaviour.ts && node scripts/gates/fit.ts",
+    "gates:geometry": "node scripts/gates/geometry.ts",
+    "gates:fit": "node scripts/gates/fit.ts",
+    "gates:behaviour": "node scripts/gates/behaviour.ts",
+    "verify": "npm run typecheck && npm test && npm run test:parity && npm run build && npm run gates",
+    "icons": "node scripts/icons.ts",
+    "electron": "electron electron/main.cjs",
+    "package:linux": "node scripts/package_desktop.ts linux x64",
+    "package:win": "node scripts/package_desktop.ts win32 x64",
+    "android:sync": "cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@electron/packager": "^18.3.6",
+    "electron": "^33.2.0",
+    "playwright": "^1.49.0",
+    "sharp": "^0.33.5",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "sharp@0.33.5": true,
+    "electron@33.4.11": true
+  }
+}
