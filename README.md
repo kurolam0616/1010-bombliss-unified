@@ -7,6 +7,10 @@ that ships to web, a single offline HTML file, an offline PWA, Electron desktop 
 ![title](docs/screenshot-title.png)
 ![in play](docs/screenshot-game.png)
 
+Repo: <http://100.116.23.101:3333/kurolam0616/1010-bombliss-unified> ·
+Downloads: [releases v3.0.0](http://100.116.23.101:3333/kurolam0616/1010-bombliss-unified/releases/tag/v3.0.0)
+(APK, single-file HTML, Linux and Windows zips).
+
 | Target | Artefact | Size | Verified how |
 |---|---|---|---|
 | Web | `dist/` (vite) | 157 KB JS + 1.4 KB HTML | gates drive it in Chromium |

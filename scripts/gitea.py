@@ -115,11 +115,11 @@ if __name__ == "__main__":
                           "html_url": repo["html_url"], "default_branch": repo.get("default_branch")}))
     elif cmd == "release":
         # release <repo> <tag> <name> <body-file> <asset> [asset...]
-        owner, repo, tag, name, body_file = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
+        owner, repo, tag, name, body_file = USER, sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
         body = open(body_file).read()
         rel = create_release(owner, repo, tag, name, body)
         existing = {a["name"] for a in rel.get("assets") or []}
-        for asset in sys.argv[7:]:
+        for asset in sys.argv[6:]:
             base = os.path.basename(asset)
             if base in existing:
                 print(f"  skip {base} (already attached)")
