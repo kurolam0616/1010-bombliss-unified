@@ -3,12 +3,12 @@
 //
 // Canon mapping (TSP, Nintendo-positional):
 //   confirm = east button (SDL 1 / Gamepad 1)   back = south (SDL 0 / Gamepad 0)
-//   rotate  = north (SDL 3 / Gamepad 3)         mute = west (SDL 2 / Gamepad 2)
+//   (no rotate: removed in v3.2.0)              mute = west (SDL 2 / Gamepad 2)
 //   pause   = Start (SDL 7 / Gamepad 9)         tray cycle = L1/R1 (SDL 4/5, Gamepad 4/5)
 //   d-pad / left stick / WASD / arrows = nav    180 ms hold repeat while dragging
 
 export type ActionName =
-  | 'confirm' | 'back' | 'rotate' | 'pause' | 'mute' | 'cycleLeft' | 'cycleRight';
+  | 'confirm' | 'back' | 'pause' | 'mute' | 'cycleLeft' | 'cycleRight';
 
 export interface NavEvent { dr: number; dc: number }
 
@@ -16,8 +16,6 @@ const KEY_ACTIONS: Record<string, ActionName> = {
   Enter: 'confirm',
   ' ': 'confirm',
   Escape: 'back',
-  r: 'rotate',
-  R: 'rotate',
   p: 'pause',
   P: 'pause',
   m: 'mute',
@@ -38,10 +36,10 @@ const KEY_DIRS: Record<string, [number, number]> = {
 
 // Standard Gamepad API mapping. Nintendo positional layout falls out of it:
 // index 0 is the south face button (B on Nintendo), 1 east (A), 3 north (X), 2 west (Y).
+// X / SDL 3 is deliberately unmapped: rotation was removed in v3.2.0.
 const PAD_ACTIONS: Record<number, ActionName> = {
   1: 'confirm',
   0: 'back',
-  3: 'rotate',
   2: 'mute',
   9: 'pause',
   4: 'cycleLeft',

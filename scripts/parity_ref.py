@@ -74,6 +74,34 @@ class DetRng:
         return seq[self.randrange(len(seq))]
 
 
+class VariantGame(Game):
+    """The reference implementation PLUS the three deltas declared in RULES.md §10b.
+
+    The reference files stay untouched; this subclass is the only place where the
+    canon is allowed to differ, so any *unintended* drift still fails the gate:
+
+      1. no rotation (the rotate action no longer exists),
+      2. the game-over fit check uses the generated orientation only,
+      3. a completed 2x2 bomb square merges right after the placement and stays merged.
+    """
+
+    def rotate_piece(self):
+        return
+
+    def can_fit_any(self):
+        for piece in self.pieces:
+            for r in range(ref_const.BOARD_ROWS):
+                for c in range(ref_const.BOARD_COLS):
+                    if self.grid.can_place(piece.blocks, r, c):
+                        return True
+        return False
+
+    def place_piece(self):
+        ok = super().place_piece()
+        self.grid.merge_large_bombs()
+        return ok
+
+
 # ── snapshot (shape must match GameSnapshot in src/core/game.ts) ─────────────
 def snapshot(g):
     return {
@@ -113,7 +141,7 @@ def snapshot(g):
 
 
 # ── action vocabulary (the ONLY things game logic sees) ─────────────────────
-ACTIONS = ["cycle", "move", "setCursor", "select", "selectCurrent", "rotate",
+ACTIONS = ["cycle", "move", "setCursor", "select", "selectCurrent",
            "place", "cancel", "placeUI"]
 
 
@@ -147,8 +175,6 @@ def apply_action(g, act):
         g.select_piece(act["i"])
     elif a == "selectCurrent":
         g.select_current()
-    elif a == "rotate":
-        g.rotate_piece()
     elif a == "cancel":
         g.cancel_drag()
     elif a == "place":
@@ -167,9 +193,9 @@ def cmd_trace(args):
     rng = DetRng(args.seed)
     if args.custom:
         cfg = CustomConfig(ref_pieces.default_custom_config().selected_pieces, 2, 3)
-        g = Game(difficulty="custom", custom_config=cfg, rng=rng)
+        g = VariantGame(difficulty="custom", custom_config=cfg, rng=rng)
     else:
-        g = Game(difficulty=args.diff, rng=rng)
+        g = VariantGame(difficulty=args.diff, rng=rng)
     # action script uses its own stream so the game RNG advances only through play
     actions = gen_actions(DetRng(args.seed ^ 0x9E3779B9), args.len)
     snaps = [snapshot(g)]
@@ -230,9 +256,9 @@ def cmd_play(args):
     rng = DetRng(args.seed)
     if args.custom:
         cfg = CustomConfig(ref_pieces.default_custom_config().selected_pieces, 2, 3)
-        g = Game(difficulty="custom", custom_config=cfg, rng=rng)
+        g = VariantGame(difficulty="custom", custom_config=cfg, rng=rng)
     else:
-        g = Game(difficulty=args.diff, rng=rng)
+        g = VariantGame(difficulty=args.diff, rng=rng)
     actions = []
     snaps = [snapshot(g)]
     for _turn in range(args.turns):
@@ -241,21 +267,16 @@ def cmd_play(args):
         chosen = None
         for idx in range(len(g.pieces)):
             piece = g.pieces[idx]
-            blocks = piece.blocks
-            for rot in range(4):
-                found = None
-                for r in range(10):
-                    for c in range(10):
-                        if g.grid.can_place(blocks, r, c):
-                            found = (r, c)
-                            break
-                    if found:
+            found = None
+            for r in range(10):
+                for c in range(10):
+                    if g.grid.can_place(piece.blocks, r, c):
+                        found = (r, c)
                         break
                 if found:
-                    chosen = (idx, rot, found)
                     break
-                blocks = ref_pieces.rotate_blocks(blocks)
-            if chosen:
+            if found:
+                chosen = (idx, 0, found)
                 break
         if not chosen:
             actions.append({"a": "placeUI"})   # no movable piece: end turn -> game over

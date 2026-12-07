@@ -29,7 +29,7 @@ const paths = await packager({
     return true;
   },
   appCopyright: '1010! Bombliss — TSP edition rules',
-  appVersion: '3.1.0',
+  appVersion: '3.2.0',
 });
 
 const dir = paths[0];

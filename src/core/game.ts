@@ -16,7 +16,6 @@ import {
   generateCustomPiece,
   generatePiece,
   makeAllBombs,
-  rotateBlocks,
   type CustomConfig,
   type Piece,
 } from './pieces.ts';
@@ -131,12 +130,8 @@ export class Game {
     this.syncDrag();
   }
 
-  rotatePiece(): void {
-    if (this.dragged !== null) {
-      this.dragged.rotateCw();
-      this.syncDrag();
-    }
-  }
+  // Rotation was removed in v3.2.0 (RULES.md §1): pieces are placed as generated.
+  // No rotate action exists in the control model either, so nothing can reach it.
 
   cancelDrag(): void {
     this.state = GameState.IDLE;
@@ -166,6 +161,11 @@ export class Game {
     this.dragged = null;
     this.dragIdx = -1;
     this.turnCount += 1;
+
+    // v3.2.0: a completed 2x2 bomb square becomes a large bomb the moment it is
+    // placed, and stays that way (the reference merged only inside the resolver and
+    // undid it when nothing exploded, so the square was invisible until a line went).
+    this.grid.mergeLargeBombs();
 
     const result = resolve(this.grid);
     if (result !== null) {
@@ -215,15 +215,12 @@ export class Game {
   }
 
   canFitAny(): boolean {
+    // v3.2.0: no rotation, so the fit check is the generated orientation only
     for (const piece of this.pieces) {
-      let blocks = piece.blocks;
-      for (let rot = 0; rot < 4; rot++) {
-        for (let r = 0; r < BOARD_ROWS; r++) {
-          for (let c = 0; c < BOARD_COLS; c++) {
-            if (this.grid.canPlace(blocks, r, c)) return true;
-          }
+      for (let r = 0; r < BOARD_ROWS; r++) {
+        for (let c = 0; c < BOARD_COLS; c++) {
+          if (this.grid.canPlace(piece.blocks, r, c)) return true;
         }
-        blocks = rotateBlocks(blocks);
       }
     }
     return false;

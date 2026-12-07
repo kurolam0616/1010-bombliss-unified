@@ -79,7 +79,10 @@ The gates and the feel probes (`05-shots/bombliss-feel/`) found these real defec
 3. **Touch devices were told to press `A` / `X` / `B`** — hints are now mode-aware.
 4. **Unreadable feedback** — the invalid placement preview measured 1.26 : 1, the cursor vanished on
    blocks (2.30 : 1) and the blast tint on blocks was 1.02 : 1. All three re-cut to pass contrast.
-5. **84 % of a session was locked out** — flat 550 ms per chain wave, worst turn 6.6 s. Now a
+5. **Rule change (v3.2.0)**: rotation removed (pieces are placed as generated — this is closer to the
+   original 1010!, where you never rotate) and a completed 2 × 2 bomb square now merges the moment it is
+   placed instead of only inside the blast resolver. See `RULES.md` §10b.
+6. **84 % of a session was locked out** — flat 550 ms per chain wave, worst turn 6.6 s. Now a
    340→120 ms curve, `A` skips a wave, and a 220 ms input buffer keeps the last press.
 
 ## Structure

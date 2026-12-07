@@ -698,9 +698,6 @@ export class GameScreen {
 
     if (im.consume('confirm')) {
       this.commitPlacement();
-    } else if (im.consume('rotate')) {
-      g.rotatePiece();
-      sound.play('rotate');
     } else if (im.consume('back')) {
       g.cancelDrag();
       sound.play('cancel');
@@ -741,14 +738,14 @@ export class GameScreen {
     return out;
   }
 
-  touchButtons(): Array<{ rect: Rect; action: 'confirm' | 'rotate' | 'back'; label: string }> {
+  touchButtons(): Array<{ rect: Rect; action: 'confirm' | 'back'; label: string }> {
     const y = PANEL_Y + PANEL_H - TOUCH_BTN_H - 18;
-    const w = (PANEL_W - 56 - TOUCH_BTN_GAP * 2) / 3;
+    // rotation removed in v3.2.0: two wide targets instead of three
+    const w = (PANEL_W - 56 - TOUCH_BTN_GAP) / 2;
     const x0 = PANEL_X + 28;
     return [
       { rect: { x: x0, y, w, h: TOUCH_BTN_H }, action: 'confirm', label: 'PLACE' },
-      { rect: { x: x0 + w + TOUCH_BTN_GAP, y, w, h: TOUCH_BTN_H }, action: 'rotate', label: 'ROTATE' },
-      { rect: { x: x0 + (w + TOUCH_BTN_GAP) * 2, y, w, h: TOUCH_BTN_H }, action: 'back', label: 'CANCEL' },
+      { rect: { x: x0 + w + TOUCH_BTN_GAP, y, w, h: TOUCH_BTN_H }, action: 'back', label: 'CANCEL' },
     ];
   }
 
@@ -765,8 +762,6 @@ export class GameScreen {
         if (btn.action === 'confirm') {
           if (g.state === GameState.IDLE) { g.selectCurrent(); sound.play('confirm'); this.buzz(6); }
           else if (g.state === GameState.DRAGGING) this.commitPlacement();
-        } else if (btn.action === 'rotate') {
-          if (g.state === GameState.DRAGGING) { g.rotatePiece(); sound.play('rotate'); }
         } else {
           if (g.state === GameState.DRAGGING) { g.cancelDrag(); sound.play('cancel'); }
           else this.togglePause(this.timeMs);
@@ -1000,7 +995,7 @@ export class GameScreen {
     if (this.paused) {
       const m = new Modal('PAUSED', [
         ['Score ' + fmtScore(this.game.score), 18, C.DIM, false],
-        ['A PLACE   X ROTATE   B CANCEL', 16, C.DIM, false],
+        ['A PLACE   B CANCEL', 16, C.DIM, false],
         ['START RESUME   Y MUTE', 16, C.DIM, false],
       ], ['Resume', 'Restart', 'Title']);
       m.menu.focus = 0;
@@ -1206,7 +1201,7 @@ export class GameScreen {
     if (b > 0) r.text('BEST ' + fmtScore(b), 18, C.GOLD, x, y + 152, { bold: true, maxWidth: 300 });
     else if (this.isNewBest) r.text('NEW BEST!', 18, C.GOLD, x, y + 152, { bold: true, maxWidth: 300 });
 
-    this.drawBombGauge(r, x, y + 170, t);
+    this.drawBombGauge(r, x, y + 182, t);
 
     // mute chip (contrast fixed: the reference-tinted red measured 3.54:1)
     const chipW = 108;
@@ -1274,7 +1269,7 @@ export class GameScreen {
       return;
     }
     if (g.state === GameState.DRAGGING) {
-      r.text(pad ? 'A PLACE   X ROTATE   B CANCEL' : 'ENTER PLACE   R ROTATE   ESC CANCEL',
+      r.text(pad ? 'A PLACE   B CANCEL' : 'ENTER PLACE   ESC CANCEL',
         17, C.DIM, PANEL_X + PANEL_W / 2, hy, { align: 'center', maxWidth: PANEL_W - 40 });
       r.text(pad ? 'D-PAD MOVE' : 'ARROWS MOVE', 17, C.DIM, PANEL_X + PANEL_W / 2, hy + 28,
         { align: 'center', maxWidth: PANEL_W - 40 });
@@ -1302,8 +1297,8 @@ export class GameScreen {
     const legend = mode === 'touch'
       ? 'TAP PIECE · TAP BOARD · PLACE BUTTON'
       : mode === 'pad'
-        ? 'A PICK/PLACE · D-PAD MOVE · X ROTATE'
-        : 'ENTER PICK/PLACE · ARROWS MOVE · R ROTATE';
+        ? 'A PICK/PLACE · D-PAD MOVE · B CANCEL'
+        : 'ENTER PICK/PLACE · ARROWS MOVE · ESC CANCEL';
     const w = 136;
     const gap = 12;
     const total = labels.length * w + (labels.length - 1) * gap;

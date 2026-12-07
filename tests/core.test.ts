@@ -122,7 +122,45 @@ test('no gravity: a placed piece stays where it landed', () => {
   assert.equal(gc.grid.get(9, 5), Cell.EMPTY);
 });
 
-test('game over when no offered piece fits in any rotation', () => {
+test('the fit check uses the generated orientation only (no rotation, v3.2.0)', () => {
+  const gc = new Game(Difficulty.NORMAL, null, new DetRng(3));
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) gc.grid.set(r, c, Cell.BLOCK);
+  // one horizontal slot, one vertical slot
+  for (let c = 0; c < 4; c++) gc.grid.set(0, c, Cell.EMPTY);
+  for (let r = 0; r < 4; r++) gc.grid.set(r, 8, Cell.EMPTY);
+  const h4 = new Piece('h4', [[0, 0], [0, 1], [0, 2], [0, 3]]);
+  const v4 = new Piece('v4', [[0, 0], [1, 0], [2, 0], [3, 0]]);
+  const hOnly = new Piece('h2', [[0, 0], [0, 1]]);
+  gc.pieces = [hOnly];
+  assert.equal(gc.canFitAny(), true);
+  // a vertical 4 can only use the vertical slot if it were rotatable — it is not
+  gc.pieces = [h4];
+  assert.equal(gc.canFitAny(), true);
+  gc.pieces = [v4];
+  assert.equal(gc.canFitAny(), true);
+  for (let r = 0; r < 4; r++) gc.grid.set(r, 8, Cell.BLOCK); // close the vertical slot
+  assert.equal(gc.canFitAny(), false, 'a horizontal slot must not rescue a vertical piece');
+});
+
+test('there is no rotation API on the game any more', () => {
+  const gc = new Game(Difficulty.NORMAL, null, new DetRng(3));
+  assert.equal('rotatePiece' in gc, false);
+});
+
+test('a completed 2x2 bomb square merges immediately and stays merged', () => {
+  const gc = new Game(Difficulty.NORMAL, null, new DetRng(9));
+  for (let r = 4; r < 6; r++) for (let c = 4; c < 6; c++) gc.grid.set(r, c, Cell.BOMB);
+  gc.grid.set(5, 5, Cell.EMPTY);           // the 4th bomb lands here
+  gc.pieces = [new Piece('dot', [[0, 0]], [1])];
+  gc.selectPiece(0);
+  gc.setCursor(5, 5);
+  assert.equal(gc.placePiece(), true);
+  assert.equal(gc.state, GameState.IDLE, 'no line cleared, so no blast');
+  assert.equal(gc.grid.count(Cell.LARGE_BOMB), 4);
+  assert.equal(gc.grid.count(Cell.BOMB), 0);
+});
+
+test('game over when no offered piece fits in its generated orientation', () => {
   const gc = new Game(Difficulty.NORMAL, null, new DetRng(3));
   for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) gc.grid.set(r, c, Cell.BLOCK);
   gc.grid.set(9, 9, Cell.EMPTY);

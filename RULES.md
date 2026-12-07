@@ -19,7 +19,7 @@ letterboxed into whatever the host offers; portrait is not a second layout.
 | Gravity | **none** — a piece stays where it lands |
 | Anchor | the piece's bounding-box top-left sits on the cursor cell |
 | Legal placement | every block inside the board **and** on an empty cell |
-| Rotation | 90° clockwise, re-normalised so the min row/col becomes 0 |
+| Rotation | **none** (v3.2.0) — a piece is placed exactly as it was generated |
 | Cursor clamp | rows/cols clamped to 0…9 |
 | Drag cancel | returns the piece to the tray, no state change |
 
@@ -43,8 +43,11 @@ A **large bomb** always uses `7x7` regardless of `total`. Cells outside the boar
 ## 3. Bombs and the chain
 
 - Bombs that get detonated are the bombs (`2`/`3`) sitting **in the complete rows/columns**.
-- Before the scan, every 2 × 2 square of bombs is promoted to four large bombs. If nothing explodes,
-  the promotion is rolled back — a bomb square that never detonates must not stay purple.
+- **2 × 2 merge is immediate and permanent (v3.2.0).** Every placement re-scans the board and promotes
+  any 2 × 2 square of bombs to four large bombs, which stay purple until they detonate. The reference
+  only merged inside the blast resolver and rolled the merge back when nothing exploded, so a completed
+  bomb square was invisible until a line happened to clear — the merge never changed the blast result,
+  only whether the player could see it.
 - Waves are breadth-first: wave *w*'s blast cells that contain bombs become wave *w+1*'s bombs.
   A bomb is detonated at most once per turn.
 - Within one wave the cell order is irrelevant (all cleared in the same batch, same multiplier); the
@@ -88,8 +91,9 @@ selection falls back to a bomb dot so the run cannot soft-lock.
 
 ## 7. Game over
 
-After the refill, if **no** offered piece fits anywhere in **any of the four rotations**, the run ends.
-The check is exhaustive (rows × cols × 4 rotations), which is the web edition's fixed pitfall #14.
+After the refill, if **no** offered piece fits anywhere **in its generated orientation**, the run ends.
+The check is exhaustive over rows × cols but no longer over rotations (v3.2.0) — the rotation the
+reference used to escape game over is gone, so the end state arrives sooner by design.
 
 ## 8. Controls (TSP canon)
 
@@ -99,7 +103,7 @@ Abstract actions only: `confirm / back / rotate / pause / mute / cycleLeft / cyc
 |---|---|---|---|
 | pick / place | **A** = SDL 1 (east) | Enter / Space | tap piece, then tap board |
 | cancel / back | **B** = SDL 0 (south) | Esc | CANCEL button |
-| rotate | **X** = SDL 3 (north) | R | ROTATE button |
+| — (rotation removed) | **X** is unused | — | — |
 | pause | **Start** = SDL 7 | P | CANCEL when idle |
 | mute | **Y** = SDL 2 (west) | M | — (panel chip shows state) |
 | tray cycle | **L / R** = SDL 4 / 5 | Q / E / Tab | tap slot |
@@ -168,6 +172,9 @@ imports it unmodified and serialises snapshots. All values below come from `npm 
 | Full-board white flash | hid the cells being cleared | peripheral vignette + border glow | **changed** |
 | Wave pacing | flat 550 ms | curve 340→120 ms + skip + 220 ms buffer | **changed** |
 | Score / bomb HUD | teleporting number, bare counter | 260 ms roll, ring gauge with `READY` | **changed** |
+| Rotation | free 90° rotation while dragging | **removed** — pieces are placed as generated | **rule change** |
+| 2×2 bomb merge | only inside the resolver, rolled back if nothing exploded | merged immediately after every placement and kept | **rule change** (blast results unchanged) |
+| Game-over check | tries all four rotations | spawn orientation only | **rule change** (follows from rotation) |
 | Custom-config screen rhythm | START/BACK drawn on top of the interval row; chips 8 px past the panel edge | rows re-spaced so nothing overlaps | **fixed** (gate `geometry`) |
 | Mute feedback | audio only | panel chip `SOUND` / `MUTED` | **added** (gate `behaviour`) |
 | Hint copy | always `A/B/X` | `touch` / `pad` / `key` wording | **added** (gate `behaviour`) |
@@ -175,4 +182,12 @@ imports it unmodified and serialises snapshots. All values below come from `npm 
 | Modal card height | 330 px base + 26/line + 64/button | 210 px base | **adjusted** — the reference card left a large empty middle |
 | Custom screen backdrop | 0.71 alpha | 0.88 alpha | **adjusted** — the title menu showed through and read as part of the screen |
 
-Anything not listed as *fixed / added / adjusted* is behaviour-identical to the reference.
+Anything not listed as *fixed / added / adjusted / rule change* is behaviour-identical to the reference.
+
+### How the parity gate handles the rule changes
+
+`scripts/parity_ref.py` still imports the untouched reference, then subclasses its `Game` as
+`VariantGame` with exactly the three deltas above (no rotation, no rotation in the fit check, merge
+after placement). Every other decision — pools, RNG, blast tables, scoring, counters, refill order —
+still comes from reference code, so any *unintended* drift still fails the gate. The variant is
+declared in one place and must be updated in the same change as this table.

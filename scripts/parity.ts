@@ -126,7 +126,6 @@ function applyAction(g: Game, act: any) {
     case 'setCursor': g.setCursor(act.r, act.c); break;
     case 'select': g.selectPiece(act.i); break;
     case 'selectCurrent': g.selectCurrent(); break;
-    case 'rotate': g.rotatePiece(); break;
     case 'cancel': g.cancelDrag(); break;
     case 'place': g.placePiece(); break;
     case 'placeUI':

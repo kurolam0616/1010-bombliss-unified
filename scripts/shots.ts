@@ -53,21 +53,15 @@ for (let turn = 0; turn < 40; turn++) {
   if (!g || g.state === 'game_over') break;
   let choice: { idx: number; rot: number; r: number; c: number } | null = null;
   for (let idx = 0; idx < g.pieces.length && !choice; idx++) {
-    let blocks: Cells = g.pieces[idx].blocks;
-    for (let rot = 0; rot < 4 && !choice; rot++) {
-      for (let r = 0; r < 10 && !choice; r++) {
-        for (let c = 0; c < 10 && !choice; c++) {
-          if (fits(g.grid, blocks, r, c)) choice = { idx, rot, r, c };
-        }
+    const blocks: Cells = g.pieces[idx].blocks;
+    for (let r = 0; r < 10 && !choice; r++) {
+      for (let c = 0; c < 10 && !choice; c++) {
+        if (fits(g.grid, blocks, r, c)) choice = { idx, rot: 0, r, c };
       }
-      blocks = rotate(blocks);
     }
   }
   if (!choice) break;
   await page.evaluate((i: number) => (window as any).__app.app.pointerDown(800 + i * 149, 36 + 300 + 76), choice.idx);
-  for (let k = 0; k < choice.rot; k++) {
-    await page.evaluate(() => (window as any).__app.app.pointerDown(840 + 149, 630));
-  }
   await page.evaluate(([r, c]: number[]) => (window as any).__app.app.pointerDown(40 + c * 66 + 33, 30 + r * 66 + 33), [choice.r, choice.c]);
   await page.evaluate(() => (window as any).__app.app.pointerDown(840, 630));
   const after = await page.evaluate(() => (window as any).__app.state());

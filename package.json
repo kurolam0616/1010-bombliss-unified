@@ -1,6 +1,6 @@
 {
   "name": "bombliss1010",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "description": "1010! Bombliss — one TypeScript source shipping web, single-file offline HTML, PWA, Electron desktop and Android. TSP edition rules and controls are canon.",
   "type": "module",

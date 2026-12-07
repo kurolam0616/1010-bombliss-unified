@@ -118,14 +118,20 @@ console.log('[behaviour] real keyboard events');
   if (s.game?.state !== 'dragging') fail('real Enter did not pick a piece');
   else pass('real Enter picks a piece');
 
+  // rotation was removed in v3.2.0: R must do nothing, and the hint must not offer it
   const beforeBlocks = JSON.stringify(s.game.pieces.find((p: any, i: number) => i === s.game.dragIdx)?.blocks ?? s.game.pieces[0].blocks);
-  await page.keyboard.press('KeyR');            // rotate
+  await page.keyboard.press('KeyR');
   await page.waitForTimeout(60);
   s = await st(page);
   const afterBlocks = JSON.stringify(s.game.pieces.find((p: any, i: number) => i === s.game.dragIdx)?.blocks ?? s.game.pieces[0].blocks);
-  if (s.game?.state !== 'dragging') fail('real R dropped the drag');
-  else if (beforeBlocks === afterBlocks) pass('real R handled (piece is rotation-symmetric)');
-  else pass('real R rotates the piece');
+  if (s.game?.state !== 'dragging') fail('real R broke the drag');
+  else if (beforeBlocks !== afterBlocks) fail('real R still rotates — rotation should be gone');
+  else pass('real R does nothing (rotation removed)');
+
+  const rotateLabels: string[] = (await page.evaluate(() => (window as any).__app.fit()))
+    .map((m: any) => m.label).filter((l: string) => /ROTATE/i.test(l));
+  if (rotateLabels.length) fail('UI still offers rotation: ' + rotateLabels.join(' | '));
+  else pass('no control hint mentions rotation');
 
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(60);
