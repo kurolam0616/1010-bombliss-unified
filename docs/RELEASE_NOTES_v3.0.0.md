@@ -55,3 +55,23 @@
 - 只有英文文案。
 
 完整規則見 `RULES.md`，交付表與缺口見 `README.md`。
+
+---
+
+# English
+
+`v3.0.0` re-expressed the TSP edition (TrimUI Smart Pro) as one TypeScript source that ships to five
+targets: web, a single offline HTML file, an offline PWA, Electron desktop (Linux/Windows) and a
+Capacitor Android project with a signed APK.
+
+- **Rules and controls come from the TSP build.** `reference/pygame/` is a byte-identical copy of its
+  pure logic; `scripts/parity_ref.py` imports it unmodified and compares 1500 blast boards and 2950
+  gameplay snapshots against `src/core/` — 0 mismatches.
+- **Artefacts:** `dist/`, `dist-single/index.html` (a lone file, zero network requests), PWA with an
+  offline reload test, `Bombliss1010-linux-x64.zip` / `-win32-x64.zip`, `Bombliss1010-3.0.0-release.apk`.
+- **Committed gates** replace the manual checklist: geometry (layout, touch target size), fit (every
+  label measured in the live build) and behaviour (no dead inputs, visible mute, offline reload).
+- Fixed in this release: the custom-config screen drew `START GAME` / `BACK` on top of the
+  `ALL-BOMB EVERY N TURNS` row, mute had no visual state, and touch devices were told to press `A`/`X`/`B`.
+- Known gaps: the Windows build was never launched, the APK was never installed on hardware, and no
+  playtest was done.

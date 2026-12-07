@@ -55,3 +55,24 @@ build、3 個 gate（fit 量 1508 個 label、behaviour 含真鍵盤 7 項 + 真
 Linux 桌面版在 Xvfb 實跑；APK 驗簽未落機。
 
 完整審查與量測：`03-deliverables/docs/bombliss-1010-unified/ui-ux-feel-review-3.1.0.md`。
+
+---
+
+# English
+
+`v3.1.0` is a UI/UX/feel pass. No rule changed — parity stayed at 0 mismatches.
+
+- **Fixed a shipped P0:** `beginFrame()` cleared the keyboard event set before the frame read it, so every
+  real keypress was dropped and v3.0.0 was keyboard-unplayable. Injected-action tests never touched that
+  path; the gate now presses real keys and real touch points (keydown → state change: 3.2 ms).
+- **Readability, measured:** invalid placement preview 1.26 : 1 → 6.53 : 1 plus a non-colour slash cue;
+  cursor over a block 2.30 : 1 → 6.36 : 1 with a dark halo; blast tint over blocks 1.02 : 1 → darkened
+  cell + warm rim at 4.87 : 1; mute chip text 3.54 : 1 → 9.39 : 1. The full-board white flash was hiding
+  the cells being cleared, so it became a peripheral vignette.
+- **Pacing, measured:** a flat 550 ms per chain wave left the player unable to act for 83.6 % of a bot
+  session (worst turn 6.6 s). Now a 340 → 120 ms curve, `A` skips a wave after 90 ms, and a 220 ms input
+  buffer keeps the last press.
+- **Feedback:** score roll, placement pop, clear afterimage, outward particles with gravity, shake
+  scaled by blast size, haptics, and `prefers-reduced-motion` support.
+- **UX:** first-run three-step onboarding that names the real controls per input mode, a ring gauge for
+  the all-bomb countdown, and a game-over card that no longer prints the score twice.
