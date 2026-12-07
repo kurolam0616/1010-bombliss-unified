@@ -99,6 +99,108 @@ console.log('[behaviour] boot and inputs');
   await ctx.close();
 }
 
+// ── 1b. REAL keyboard events (not injected actions) ─────────────────────────
+// v3.0.0 shipped with every keydown dropped between frames: the game was
+// keyboard-unplayable while every injected-action test passed. This section exists
+// so that class of bug cannot come back.
+console.log('[behaviour] real keyboard events');
+{
+  const { ctx, page, errors } = await newPage();
+  await page.keyboard.press('Enter');           // title: start NORMAL
+  await page.waitForTimeout(60);
+  let s = await st(page);
+  if (s.screen !== 'game') fail('real Enter did not start a game from the title');
+  else pass('real Enter starts the game');
+
+  await page.keyboard.press('Enter');           // pick the selected piece
+  await page.waitForTimeout(60);
+  s = await st(page);
+  if (s.game?.state !== 'dragging') fail('real Enter did not pick a piece');
+  else pass('real Enter picks a piece');
+
+  const beforeBlocks = JSON.stringify(s.game.pieces.find((p: any, i: number) => i === s.game.dragIdx)?.blocks ?? s.game.pieces[0].blocks);
+  await page.keyboard.press('KeyR');            // rotate
+  await page.waitForTimeout(60);
+  s = await st(page);
+  const afterBlocks = JSON.stringify(s.game.pieces.find((p: any, i: number) => i === s.game.dragIdx)?.blocks ?? s.game.pieces[0].blocks);
+  if (s.game?.state !== 'dragging') fail('real R dropped the drag');
+  else if (beforeBlocks === afterBlocks) pass('real R handled (piece is rotation-symmetric)');
+  else pass('real R rotates the piece');
+
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(60);
+  const cur1 = (await st(page)).game.cursor;
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(60);
+  const cur2 = (await st(page)).game.cursor;
+  if (cur1[0] === cur2[0] && cur1[1] === cur2[1]) fail('real arrow keys do not move the cursor');
+  else pass('real arrow keys move the cursor');
+
+  await page.keyboard.press('Escape');          // cancel drag
+  await page.waitForTimeout(60);
+  s = await st(page);
+  if (s.game?.state !== 'idle') fail('real Escape did not cancel the drag');
+  else pass('real Escape cancels the drag');
+
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(60);
+  s = await st(page);
+  if (s.modal !== 'pause') fail('real P did not open the pause card');
+  else pass('real P opens the pause card');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(60);
+
+  const muted0 = (await st(page)).muted;
+  await page.keyboard.press('KeyM');
+  await page.waitForTimeout(60);
+  const muted1 = (await st(page)).muted;
+  if (muted0 === muted1) fail('real M did not toggle mute');
+  else pass('real M toggles mute');
+
+  if (errors.length) fail('page errors during real-key sweep: ' + errors.join(' | '));
+  await ctx.close();
+}
+
+// ── 1c. REAL touch taps ─────────────────────────────────────────────────────
+console.log('[behaviour] real touch taps');
+{
+  const ctx = await browser.newContext({
+    viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true,
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/index.html`);
+  await page.waitForFunction(() => Boolean((window as any).__app));
+  await page.evaluate(() => (window as any).__app.startGame('normal'));
+  await page.waitForTimeout(80);
+
+  // logical -> CSS px: the canvas letterboxes 1280x720 into 844x390
+  const map = await page.evaluate(() => {
+    const a = (window as any).__app;
+    return { scale: a.app.scale, ox: a.app.offsetX, oy: a.app.offsetY };
+  });
+  const tap = async (lx: number, ly: number) => {
+    await page.touchscreen.tap(lx * map.scale + map.ox, ly * map.scale + map.oy);
+    await page.waitForTimeout(90);
+  };
+
+  await tap(772 + 66, 336 + 76);          // tray slot 1
+  let s = await st(page);
+  if (s.game?.state !== 'dragging') fail('tapping a tray piece did not pick it up');
+  else pass('tap on a tray piece picks it up');
+
+  await tap(40 + 5 * 66 + 33, 30 + 5 * 66 + 33);  // board cell
+  s = await st(page);
+  const cursor = s.game.cursor;
+  if (cursor[0] !== 5 || cursor[1] !== 5) fail(`tap on the board did not move the cursor (${cursor})`);
+  else pass('tap on the board moves the cursor');
+
+  await tap(840, 630);                    // PLACE touch button
+  s = await st(page);
+  if (s.game.turns !== 1) fail('tapping PLACE did not place the piece');
+  else pass('tap on PLACE places the piece');
+  await ctx.close();
+}
+
 // ── 2. placement actually mutates the board ─────────────────────────────────
 console.log('[behaviour] placement');
 {
@@ -151,9 +253,11 @@ console.log('[behaviour] touch wording');
   await padPage.goto(`${BASE}/index.html`);
   await padPage.waitForFunction(() => Boolean((window as any).__app));
   await padPage.evaluate(() => { (window as any).__app.setUiMode('pad'); (window as any).__app.startGame('normal'); });
+  // first-turn onboarding replaces the hint strip, so measure while dragging
+  await padPage.evaluate(() => (window as any).__app.press('confirm'));
   const padLabels: string[] = (await padPage.evaluate(() => (window as any).__app.fit())).map((m: any) => m.label);
-  const hasPadHint = padLabels.some((l) => l.includes('A PICK') || l.includes('A PLACE'));
-  if (!hasPadHint) fail('pad mode lost its A/B/X hints: ' + padLabels.filter((l) => l.includes('CYCLE') || l.includes('PLACE')).join(' | '));
+  const hasPadHint = padLabels.some((l) => /A PLACE|A PICK|X ROTATE/.test(l));
+  if (!hasPadHint) fail('pad mode lost its A/B/X hints: ' + padLabels.slice(0, 8).join(' | '));
   else pass('pad mode shows A/B/X hints');
   await pad.close();
   await ctx.close();

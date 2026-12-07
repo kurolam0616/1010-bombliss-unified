@@ -49,8 +49,13 @@ const PAD_ACTIONS: Record<number, ActionName> = {
 };
 
 export class InputHub {
+  // listeners accumulate here; beginFrame swaps them in once per frame. Clearing
+  // the live sets inside beginFrame (the obvious version) drops every event that
+  // arrives between frames — which is exactly when keyboard input arrives.
   private pressed = new Set<ActionName>();
   private navQueue: NavEvent[] = [];
+  private pendingPressed = new Set<ActionName>();
+  private pendingNav: NavEvent[] = [];
   private keysDown = new Set<string>();
   private padPrev: boolean[] = [];
   private axisPrev: [number, number] = [0, 0];
@@ -65,13 +70,13 @@ export class InputHub {
     if (e.repeat) return;
     const a = KEY_ACTIONS[e.key];
     if (a) {
-      this.pressed.add(a);
+      this.pendingPressed.add(a);
       if (e.key === 'Tab' || e.key === ' ') e.preventDefault();
     }
     const d = KEY_DIRS[e.key];
     if (d) {
       this.keysDown.add(e.key);
-      this.navQueue.push({ dr: d[0], dc: d[1] });
+      this.pendingNav.push({ dr: d[0], dc: d[1] });
       e.preventDefault();
     }
   };
@@ -90,10 +95,12 @@ export class InputHub {
     target.removeEventListener('keyup', this.onKeyUp);
   }
 
-  /** call once per frame, before screens handle input */
+  /** call once per frame, before screens handle input: drain what arrived since last frame */
   beginFrame() {
-    this.pressed.clear();
-    this.navQueue = [];
+    this.pressed = this.pendingPressed;
+    this.pendingPressed = new Set();
+    this.navQueue = this.pendingNav;
+    this.pendingNav = [];
     this.pollGamepad();
   }
 

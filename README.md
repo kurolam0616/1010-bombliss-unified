@@ -61,17 +61,26 @@ implementation's answer, not a re-reading of it.
 
 | Gate | Fails on |
 |---|---|
+| `scripts/gates/behaviour.ts` — real input | any dead **real** key/touch input (injected actions do not count: v3.0.0 shipped with a dead keyboard because the gate only injected) |
 | `scripts/gates/geometry.ts` | content outside 1280×720, dead space below the board > 22 %, tray aspect drift > 5 %, touch target < 6 mm, or the custom screen rows overlapping again |
 | `scripts/gates/fit.ts` | any label wider than its box, or instruction text below 0.20° / decorative text below 0.14° of subtended angle, across 4 device profiles × 3 input modes × 6 screens (1336 labels) |
 | `scripts/gates/behaviour.ts` | a dead input, an invisible mute state (chip pixels identical), a touch device showing keyboard names, a game-over card accepting the press that created it, a PWA that cannot reload offline, or a single file that touches the network |
 
-The gates found three real defects in the shipped TSP build, all fixed here:
+The gates and the feel probes (`05-shots/bombliss-feel/`) found these real defects, all fixed here:
+
+0. **Keyboard was dead in v3.0.0** — `beginFrame()` cleared the event set *before* the frame read it,
+   so every real keypress was dropped. Injected-action tests never touched that path. Fixed by
+   draining instead of clearing, and the gate now presses real keys and taps real touch points.
 
 1. **Custom-config screen overlap** — `START GAME` / `BACK` were drawn on top of the
    `ALL-BOMB EVERY N TURNS` row and the interval chips hung 8 px past the panel edge. Rows re-spaced
    (see `CUSTOM` in `src/app/layout.ts`).
 2. **Mute was invisible** — audio-only. The panel now carries a `SOUND` / `MUTED` chip.
 3. **Touch devices were told to press `A` / `X` / `B`** — hints are now mode-aware.
+4. **Unreadable feedback** — the invalid placement preview measured 1.26 : 1, the cursor vanished on
+   blocks (2.30 : 1) and the blast tint on blocks was 1.02 : 1. All three re-cut to pass contrast.
+5. **84 % of a session was locked out** — flat 550 ms per chain wave, worst turn 6.6 s. Now a
+   340→120 ms curve, `A` skips a wave, and a 220 ms input buffer keeps the last press.
 
 ## Structure
 

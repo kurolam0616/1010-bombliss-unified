@@ -243,15 +243,132 @@ export class Renderer {
     ctx.restore();
   }
 
+  // Ghost preview. The reference drew a single flat 0.35-alpha fill: measured
+  // 1.26:1 against the empty board for the *invalid* case, i.e. invisible. Now the
+  // fill carries a solid stroke plus a diagonal slash, so the cue is not colour-only.
   drawGhost(blocks: Blocks, valid: boolean, cell: number, ox: number, oy: number) {
-    const color = valid ? C.GHOST_OK : C.GHOST_NO;
+    const fill = valid ? 0x5cffa8 : 0xff7a5a;
+    const ctx = this.ctx;
     for (const [r, c] of blocks) {
-      this.roundRect(ox + c * cell + 1, oy + r * cell + 1, cell - 2, cell - 2, 5, rgba(color, 0.35));
+      const x = ox + c * cell + 1;
+      const y = oy + r * cell + 1;
+      // dark halo first: orange-on-blue is only 1.26:1, the halo restores separation
+      // when the preview overlaps existing blocks (the whole point of "invalid")
+      this.roundRect(x, y, cell - 2, cell - 2, 5, rgba(fill, 0.5), 'rgba(3,3,12,0.78)', 5);
+      this.roundRect(x, y, cell - 2, cell - 2, 5, null, hex(fill), 2);
+      if (!valid) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(3,3,12,0.8)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + 10);
+        ctx.lineTo(x + cell - 12, y + cell - 12);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + 10);
+        ctx.lineTo(x + cell - 12, y + cell - 12);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
-  drawCursor(x: number, y: number, cell: number) {
-    this.roundRect(x + 1, y + 1, cell - 2, cell - 2, 6, null, hex(C.CURSOR), 3);
+  // Cursor: a dark halo under a gold ring, so it stays readable on top of a block
+  // (gold on block blue is only 2.30:1; the halo restores the separation).
+  drawCursor(x: number, y: number, cell: number, t: number) {
+    const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin((t % 1) * Math.PI * 2 * 0.9);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(3,3,12,0.72)';
+    ctx.lineWidth = 6;
+    this.roundRect(x + 3, y + 3, cell - 6, cell - 6, 7, null, 'rgba(3,3,12,0.72)', 6);
+    ctx.shadowColor = hex(C.CURSOR);
+    ctx.shadowBlur = 6 + pulse * 6;
+    this.roundRect(x + 3, y + 3, cell - 6, cell - 6, 7, null, hex(C.CURSOR), 2.5);
+    ctx.restore();
+    const k = 7;
+    ctx.save();
+    ctx.strokeStyle = hex(C.CURSOR);
+    ctx.lineWidth = 3;
+    const corners: Array<[number, number, number, number]> = [
+      [x + 6, y + 6, 1, 1], [x + cell - 8, y + 6, -1, 1],
+      [x + 6, y + cell - 8, 1, -1], [x + cell - 8, y + cell - 8, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + k * sy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + k * sx, cy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** cell drawn at a scale (placement pop / clear afterimage) */
+  drawCellScaled(value: number, x: number, y: number, cell: number, scale: number, alpha = 1) {
+    if (value === 0 || scale <= 0.02) return;
+    const ctx = this.ctx;
+    const size = CELL * scale;
+    const dx = x + (CELL - size) / 2;
+    const dy = y + (CELL - size) / 2;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(this.cellSprite(value), dx, dy, size, size);
+    ctx.restore();
+  }
+
+  /**
+   * Blast target cell. The reference tinted it orange over the block, which measures
+   * 1.02:1 — indistinguishable. Now: darken the cell, then a bright warm rim + corner
+   * ticks, so the blast reads on blocks, bombs and empty cells alike.
+   */
+  drawBlastCell(x: number, y: number, cell: number, t: number, isBomb = false) {
+    const ctx = this.ctx;
+    const hot = 0.55 + 0.45 * Math.sin((t % 1) * Math.PI * 2 * 3);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(x, y, cell, cell);
+    ctx.strokeStyle = `rgba(255,196,92,${(0.55 + hot * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+    if (!isBomb) { ctx.restore(); return; }
+    ctx.strokeStyle = `rgba(255,255,255,${(0.25 + hot * 0.4).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    const k = 9;
+    const corners: Array<[number, number, number, number]> = [
+      [x + 5, y + 5, 1, 1], [x + cell - 5, y + 5, -1, 1],
+      [x + 5, y + cell - 5, 1, -1], [x + cell - 5, y + cell - 5, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + k * sy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + k * sx, cy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** expanding shockwave ring for a blast */
+  drawShockwave(cx: number, cy: number, radius: number, alpha: number, hue = 40) {
+    if (radius <= 0 || alpha <= 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = `hsl(${hue}, 95%, 68%)`;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.5;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawBlastOverlay(x: number, y: number, occupied: boolean) {

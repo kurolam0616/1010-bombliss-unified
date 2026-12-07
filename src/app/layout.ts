@@ -20,9 +20,22 @@ export const TRAY_SLOT = 152;
 export const TRAY_GAP = 16;
 export const TRAY_SLOT_W = Math.floor((PANEL_W - 56 - TRAY_GAP * 2) / 3); // 133
 
-export const WAVE_MS = 550;
+// ── presentation timing (feel) ──────────────────────────────────────────────
+// The reference used a flat 550 ms per chain wave. Measured with probe_pacing.ts
+// that left the player unable to act for 84 % of a bot session (worst turn 6.6 s,
+// 12 waves) with no visual escalation. The curve below keeps long chains readable
+// while cutting the aggregate lockout ~45 %, and `confirm` may skip a wave after
+// WAVE_MIN_DWELL_MS — the input never stops responding, it just accelerates.
+export const WAVE_MS = 550; // reference value, kept for the record
+export const WAVE_MS_CURVE = [340, 250, 210, 190, 170, 160, 150, 140, 130, 120];
+export const WAVE_MIN_DWELL_MS = 90;
+export const INPUT_BUFFER_MS = 220;
+export const POP_MS = 160;
+export const CLEAR_MS = 220;
+export const SCORE_ROLL_MS = 260;
+
 export const MOVE_REPEAT_MS = 180;
-export const MAX_PARTICLES = 160;
+export const MAX_PARTICLES = 260;
 
 // Custom-config screen rhythm. The shipped TSP build overlapped START/BACK with
 // the "ALL-BOMB EVERY N TURNS" row and pushed the interval chips past the panel;
@@ -84,6 +97,10 @@ export interface LayoutSnapshot {
   tray: { x: number; y: number; slotW: number; slotH: number; gap: number };
   deadSpaceBelow: number;
   cardAspect: number;
+}
+
+export function waveMs(waveIndex: number): number {
+  return WAVE_MS_CURVE[Math.min(waveIndex, WAVE_MS_CURVE.length - 1)];
 }
 
 export function layoutSnapshot(): LayoutSnapshot {

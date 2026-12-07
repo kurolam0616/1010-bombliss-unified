@@ -79,8 +79,31 @@ for (let turn = 0; turn < 40; turn++) {
   await page.waitForTimeout(60);
   if (after.game.turns >= 18) break;
 }
-await page.waitForTimeout(600);
+// wait for the chain to finish so the board shot is the idle state
+for (let i = 0; i < 40; i++) {
+  const s = await page.evaluate(() => (window as any).__app.state());
+  if (s.game?.state === 'idle' || s.game?.state === 'game_over') break;
+  await page.waitForTimeout(100);
+}
+await page.waitForTimeout(450);
 await shot('05-game-board.png');
+
+// invalid ghost: pick a piece, then park the cursor on a filled cell
+{
+  const st2 = await page.evaluate(() => (window as any).__app.state());
+  if (st2.game && st2.game.state === 'idle') {
+    await page.evaluate(() => (window as any).__app.app.pointerDown(800, 36 + 300 + 76));
+    const occupied: number[][] = [];
+    st2.game.grid.forEach((row: number[], r: number) => row.forEach((v, c) => { if (v) occupied.push([r, c]); }));
+    if (occupied.length) {
+      const [r, c] = occupied[Math.floor(occupied.length / 2)];
+      await page.evaluate(([rr, cc]: number[]) => (window as any).__app.app.pointerDown(40 + cc * 66 + 33, 30 + rr * 66 + 33), [r, c]);
+      await page.waitForTimeout(120);
+      await shot('09-invalid-ghost.png');
+      await page.evaluate(() => (window as any).__app.press('back'));
+    }
+  }
+}
 await page.evaluate(() => (window as any).__app.setUiMode('pad'));
 await page.evaluate(() => (window as any).__app.press('pause'));
 await page.waitForTimeout(200);

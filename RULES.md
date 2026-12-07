@@ -122,7 +122,29 @@ Abstract actions only: `confirm / back / rotate / pause / mute / cycleLeft / cyc
 4. Offline by construction: the Electron shell cancels every `http(s)` request, and the PWA is proven
    by going offline and reloading.
 
-## 10. Parity table vs the original
+## 10. Presentation and feel (v3.1.0)
+
+These are **not** rules — the core in `src/core/` is unchanged and still parity-locked. They are the
+numbers a UI change has to respect, measured in `05-shots/bombliss-feel/`.
+
+| Thing | Value | Why |
+|---|---|---|
+| Wave dwell | 340 / 250 / 210 / 190 / 170 / 160 / 150 / 140 / 130 / 120 ms (min 120) | flat 550 ms locked the player out 83.6 % of a bot session |
+| Wave skip | `confirm` after 90 ms of a wave | keeps input live; a 12-wave turn floors at 1.08 s |
+| Input buffer | 220 ms | a press during the tail of a chain picks the next piece instead of being dropped |
+| Cursor repeat | 180 ms | reference value |
+| Placement pop | 160 ms, 1.0 → 1.09 → 1.0 | registers the landing |
+| Clear afterimage | 220 ms, scale 1.0 → 1.16, white core | the cell reads as "popped", not "smudged" |
+| Score roll | 260 ms | no teleporting numbers |
+| Wave flash | peripheral vignette + board border, never a full-board white wash | the reference's 0.4 alpha white hid the cells being cleared |
+| Chain label hold | 380 ms after the last wave | readable, then gone |
+| Shake | amplitude ∝ blast cells (max 9 px, large bomb ×1.5), quadratic decay | size should be felt |
+| Haptics | 8 ms place, 14–28 ms blast | touch only |
+| Reduced motion | `prefers-reduced-motion: reduce` disables shake, particles and haptics | accessibility |
+| Onboarding | 3 chips shown while `turnCount < 2` and the difficulty has no best score; copy follows the input mode | teaches by doing, then gets out of the way |
+| Minimum contrast | 3 : 1 for non-text cues, 4.5 : 1 for small text | `probe_contrast.ts` enforces it by arithmetic |
+
+## 10b. Parity table vs the original
 
 `reference/pygame/` is a byte-identical copy of the TSP edition's logic; `scripts/parity_ref.py`
 imports it unmodified and serialises snapshots. All values below come from `npm run test:parity`.
@@ -139,6 +161,13 @@ imports it unmodified and serialises snapshots. All values below come from `npm 
 | Scoring / counter / game-over rules | reference | same formulas | identical |
 | Canvas / layout numbers | 1280×720, cell 66, tray 133×152 | same | identical |
 | Controls | A/B/X/Y + Start + L/R | same actions, plus keyboard and touch mapping | extended, not changed |
+| Keyboard events | arrive asynchronously | drained per frame (v3.0.0 cleared them before reading — keyboard was dead) | **fixed** (gate `behaviour`, real key events) |
+| Ghost preview readability | 2.17 : 1 valid / 1.26 : 1 invalid | 13.03 : 1 / 6.53 : 1 + non-colour slash cue | **fixed** |
+| Cursor over a block | 2.30 : 1 | dark halo + gold ring, 6.36 : 1 separation | **fixed** |
+| Blast on blocks | 1.02 : 1 (invisible) | darken 42 % + warm rim 4.87 : 1 | **fixed** |
+| Full-board white flash | hid the cells being cleared | peripheral vignette + border glow | **changed** |
+| Wave pacing | flat 550 ms | curve 340→120 ms + skip + 220 ms buffer | **changed** |
+| Score / bomb HUD | teleporting number, bare counter | 260 ms roll, ring gauge with `READY` | **changed** |
 | Custom-config screen rhythm | START/BACK drawn on top of the interval row; chips 8 px past the panel edge | rows re-spaced so nothing overlaps | **fixed** (gate `geometry`) |
 | Mute feedback | audio only | panel chip `SOUND` / `MUTED` | **added** (gate `behaviour`) |
 | Hint copy | always `A/B/X` | `touch` / `pad` / `key` wording | **added** (gate `behaviour`) |
